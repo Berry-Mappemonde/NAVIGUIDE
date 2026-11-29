@@ -35,7 +35,7 @@ function aiNoticeDismissed() {
   }
 }
 
-export const LogbookChat = memo(function LogbookChat({ messages = [], pending = false, error = null, onAsk }) {
+export const LogbookChat = memo(function LogbookChat({ messages = [], pending = false, error = null, onAsk, onRetry = null }) {
   const { t } = useLang();
   const [draft, setDraft] = useState("");
   const [aiNoticeOff, setAiNoticeOff] = useState(aiNoticeDismissed);
@@ -133,7 +133,21 @@ export const LogbookChat = memo(function LogbookChat({ messages = [], pending = 
             </div>
           ))}
           {pending ? <p className="text-[10px] text-slate-400 leading-snug">{t("logbookChatPending")}</p> : null}
-          {error ? <p className="text-[10px] text-amber-300/90 leading-snug" role="alert" data-testid="logbook-chat-error">{error}</p> : null}
+          {error ? (
+            <div className="flex items-start gap-1.5">
+              <p className="text-[10px] text-amber-300/90 leading-snug" role="alert" data-testid="logbook-chat-error">{error}</p>
+              {onRetry ? (
+                <button
+                  type="button"
+                  data-testid="logbook-chat-retry"
+                  onClick={() => onRetry()}
+                  className="flex-shrink-0 rounded border border-amber-300/40 px-1.5 py-0.5 text-[10px] text-amber-200 hover:bg-amber-300/10 focus-visible:outline focus-visible:outline-1 focus-visible:outline-amber-200"
+                >
+                  {t("chatRetry")}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </div>
       <div

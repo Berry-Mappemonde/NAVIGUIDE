@@ -7,6 +7,8 @@ export default {
   chatErrEmpty: "Veuillez saisir une question.",
   chatErrTooLong: "Votre question est trop longue. Raccourcissez-la puis réessayez.",
   chatErrServer: "Le chat a rencontré une erreur. Réessayez plus tard.",
+  chatErrBusy: "Le chat est occupé. Patientez une minute puis réessayez.",
+  chatRetry: "Réessayer",
   // ── Drawing mode ────────────────────────────────────────────────────────────
   drawStart:      "Choisissez votre point de départ",
   drawFirstStop:  "Choisissez votre première escale",

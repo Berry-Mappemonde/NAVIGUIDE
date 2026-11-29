@@ -8,6 +8,7 @@ const detailText = (detail) => {
 
 function errorCode(status, detail) {
   const text = detailText(detail).toLowerCase();
+  if (status === 429) return "busy";
   if (status === 413 || ((status === 400 || status === 422) && /trop long|too long|volumineux/.test(text))) return "tooLong";
   if ((status === 400 && /empty|vide/.test(text)) || (status === 422 && /empty|vide/.test(text))) return "empty";
   return "server";
@@ -74,12 +75,18 @@ export async function postLogbookChat({ url, body, fetchImpl = fetch, timeoutMs 
   }
 }
 
+/** Codes where asking the same question again can work (not empty / too long). */
+export function isRetryableChatError(code) {
+  return code === "timeout" || code === "network" || code === "busy" || code === "server";
+}
+
 export function chatErrorKey(code) {
   return ({
     timeout: "chatErrTimeout",
     network: "chatErrNetwork",
     empty: "chatErrEmpty",
     tooLong: "chatErrTooLong",
+    busy: "chatErrBusy",
     server: "chatErrServer",
   })[code] || "chatErrServer";
 }
