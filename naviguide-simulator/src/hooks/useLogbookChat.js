@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { adminHeaders } from "../utils/adminSecret.js";
-import { chatErrorKey, postLogbookChat } from "../utils/logbookChatRequest.js";
+import { chatErrorKey, isRetryableChatError, postLogbookChat } from "../utils/logbookChatRequest.js";
 import { useLang } from "../i18n/LangContext.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "";
@@ -12,12 +12,17 @@ const HISTORY_MAX = 30;
  * polar, skipper's orders). The server answers from its own facts and logs
  * the exchange when the admin key travels with the request. Never blocks
  * Play; one question in flight at a time.
+ *
+ * #104 : when a question fails for a reason that can pass (timeout, network,
+ * busy 429, server), `failed` holds it and `retry()` asks it again in place —
+ * the unanswered question is not duplicated in the history.
  */
 export function useLogbookChat({ lang = "fr", contextFn = null } = {}) {
   const { t: tr } = useLang();
   const [messages, setMessages] = useState([]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(null);
+  const [failed, setFailed] = useState(null);
   const inFlight = useRef(false);
   const requestController = useRef(null);
   const mounted = useRef(false);
@@ -38,6 +43,7 @@ export function useLogbookChat({ lang = "fr", contextFn = null } = {}) {
     requestController.current = controller;
     setPending(true);
     setError(null);
+    setFailed(null);
     const timestamp = new Date().toISOString();
     setMessages((prev) => [...prev, { role: "skipper", text: q, t: timestamp }].slice(-HISTORY_MAX));
     let context = null;
@@ -71,6 +77,7 @@ export function useLogbookChat({ lang = "fr", contextFn = null } = {}) {
       if (err?.code === "aborted" || err?.name === "AbortError") return null;
       console.warn("Logbook chat request failed:", err?.detail ?? err?.message);
       if (mounted.current) setError(tr(chatErrorKey(err?.code)));
+      if (mounted.current && isRetryableChatError(err?.code)) setFailed({ text: q, t: timestamp });
       return null;
     } finally {
       if (requestController.current === controller) requestController.current = null;
@@ -79,7 +86,16 @@ export function useLogbookChat({ lang = "fr", contextFn = null } = {}) {
     }
   }, [lang, contextFn, tr]);
 
-  const clear = useCallback(() => setMessages([]), []);
+  const retry = useCallback(() => {
+    if (!failed || inFlight.current) return null;
+    setMessages((prev) => prev.filter((m) => !(m.role === "skipper" && m.t === failed.t && m.text === failed.text)));
+    return ask(failed.text);
+  }, [failed, ask]);
 
-  return { messages, pending, error, ask, clear };
+  const clear = useCallback(() => {
+    setMessages([]);
+    setFailed(null);
+  }, []);
+
+  return { messages, pending, error, ask, clear, retry, canRetry: Boolean(failed) && !pending };
 }
